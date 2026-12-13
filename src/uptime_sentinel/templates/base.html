@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="60">
+  <title>{% block title %}{{ view.title }}{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
+</head>
+<body>
+  <main class="wrap">
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="wrap foot">
+    <span>Updated {{ view.generated_at }} &middot; refreshes every minute</span>
+    <span>Powered by <a href="https://github.com/DevVratCSE/uptime-sentinel">uptime-sentinel</a></span>
+  </footer>
+</body>
+</html>

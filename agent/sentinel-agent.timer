@@ -1,0 +1,13 @@
+# /etc/systemd/system/sentinel-agent.timer
+[Unit]
+Description=Run the uptime-sentinel agent every minute
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=60s
+AccuracySec=5s
+RandomizedDelaySec=5s
+Unit=sentinel-agent.service
+
+[Install]
+WantedBy=timers.target

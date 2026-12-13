@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="head">
+  <h1>{{ view.title }}</h1>
+</header>
+
+<section class="banner banner--{{ view.overall }}" role="status">
+  <span class="dot" aria-hidden="true"></span>
+  <strong>{{ view.overall_label }}</strong>
+</section>
+
+{% if view.open_incidents %}
+<section class="card">
+  <h2>Ongoing incidents</h2>
+  <ul class="incidents">
+    {% for inc in view.open_incidents %}
+    <li class="incident incident--open">
+      <div class="incident__title">{{ inc.title }}</div>
+      <div class="muted">Started {{ inc.opened_at }} &middot; ongoing for {{ inc.duration }}</div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="card">
+  <div class="card__head">
+    <h2>Services</h2>
+    <span class="muted small">Last 90 days</span>
+  </div>
+  {% if not view.services %}
+  <p class="muted">No public monitors configured yet.</p>
+  {% endif %}
+  {% for svc in view.services %}
+  <article class="service">
+    <div class="service__row">
+      <div>
+        <span class="pill pill--{{ svc.state }}">{{ svc.state }}</span>
+        <span class="service__name">{{ svc.name }}</span>
+      </div>
+      <div class="service__stats small">
+        {% if svc.uptime_90d_pct is not none %}
+          <span title="Check-based availability over 90 days">{{ "%.2f"|format(svc.uptime_90d_pct) }}% uptime</span>
+        {% else %}
+          <span class="muted">no data yet</span>
+        {% endif %}
+      </div>
+    </div>
+    <div class="bars" role="img" aria-label="Daily uptime for {{ svc.name }}, last 90 days">
+      {% for bar in svc.bars %}
+      <span class="bar bar--{{ bar.level }}"
+            title="{{ bar.day }}: {% if bar.uptime_pct is not none %}{{ "%.2f"|format(bar.uptime_pct) }}%{% else %}no data{% endif %}"></span>
+      {% endfor %}
+    </div>
+    <div class="bars__legend small muted">
+      <span>90 days ago</span>
+      <span>
+        SLO {{ svc.slo_target_pct }}% &middot;
+        30d {% if svc.availability_30d_pct is not none %}{{ "%.3f"|format(svc.availability_30d_pct) }}%{% else %}&mdash;{% endif %} &middot;
+        {% if svc.error_budget_remaining_pct is none %}budget left &mdash;{% elif svc.error_budget_remaining_pct <= 0 %}error budget exhausted{% else %}budget left {{ "%.1f"|format(svc.error_budget_remaining_pct) }}%{% endif %}
+      </span>
+      <span>today</span>
+    </div>
+  </article>
+  {% endfor %}
+</section>
+
+<section class="card">
+  <h2>Resolved in the last 7 days</h2>
+  {% if view.recent_incidents %}
+  <ul class="incidents">
+    {% for inc in view.recent_incidents %}
+    <li class="incident">
+      <div class="incident__title">{{ inc.title }}</div>
+      <div class="muted small">{{ inc.opened_at }} &rarr; {{ inc.resolved_at }} ({{ inc.duration }})</div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">No incidents.</p>
+  {% endif %}
+</section>
+{% endblock %}

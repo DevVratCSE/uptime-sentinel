@@ -1,0 +1,105 @@
+# Local/production-like stack: PostgreSQL, Redis, API, scheduler and RQ worker(s).
+#   cp .env.example .env   # then set SENTINEL_API_TOKEN
+#   docker compose up -d --build
+#   docker compose up -d --scale worker=3   # more check throughput
+
+x-app: &app
+  build: .
+  image: uptime-sentinel:local
+  env_file: .env
+  environment:
+    DATABASE_URL: postgresql+psycopg://sentinel:sentinel@postgres:5432/sentinel
+    REDIS_URL: redis://redis:6379/0
+    SENTINEL_QUEUE_MODE: rq
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: sentinel
+      POSTGRES_PASSWORD: sentinel
+      POSTGRES_DB: sentinel
+      TZ: UTC
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sentinel -d sentinel"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  migrate:
+    <<: *app
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    ports:
+      # Loopback only; put a reverse proxy (TLS) in front for public access.
+      - "${SENTINEL_BIND:-127.0.0.1}:${SENTINEL_PORT:-8000}:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  scheduler:
+    <<: *app
+    command: ["sentinel", "scheduler"]
+    # The image's HEALTHCHECK probes the API's /healthz, which this process
+    # does not serve. The scheduler has no endpoint of its own; restart policy
+    # covers crashes, and checks going stale show up on the status page.
+    healthcheck:
+      disable: true
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  worker:
+    <<: *app
+    command: ["sentinel", "worker"]
+    # Healthy while this container's RQ worker is registered in Redis
+    # (instead of the image's API /healthz probe, which a worker does not serve).
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import os, socket, sys;
+          from redis import Redis; from rq import Worker;
+          conn = Redis.from_url(os.environ["REDIS_URL"]);
+          sys.exit(0 if any(w.hostname == socket.gethostname()
+          for w in Worker.all(connection=conn)) else 1)
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  redisdata:

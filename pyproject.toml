@@ -1,0 +1,95 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "uptime-sentinel"
+version = "0.1.0"
+description = "Self-hosted uptime, SSL-expiry and server-health monitor with SLOs, error budgets, deduplicated alerts and a public status page."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Dev Vrat" }]
+requires-python = ">=3.11"
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Framework :: FastAPI",
+    "License :: OSI Approved :: MIT License",
+    "Topic :: System :: Monitoring",
+]
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.29",
+    "sqlalchemy>=2.0.29",
+    "alembic>=1.13",
+    "psycopg[binary]>=3.1",
+    "pydantic>=2.6",
+    "pydantic-settings>=2.2",
+    "jinja2>=3.1",
+    "httpx>=0.27",
+    "redis>=5.0",
+    "rq>=1.16",
+    "dnspython>=2.6",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+    "ruff>=0.4",
+    "mypy>=1.10",
+    "fakeredis>=2.23",
+]
+
+[project.scripts]
+sentinel = "uptime_sentinel.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/uptime_sentinel"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests", "agent"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "S", "N"]
+ignore = [
+    "S101",   # assert is fine in tests
+    "B008",   # FastAPI Depends() in defaults is idiomatic
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S105", "S106", "S108", "S311"]
+"migrations/**" = ["E501"]
+"agent/sentinel_agent.py" = ["S310"]  # urllib with user-configured URL is the point of the agent
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_unused_ignores = true
+plugins = ["pydantic.mypy"]
+files = ["src", "agent"]
+
+[[tool.mypy.overrides]]
+module = ["fakeredis.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+filterwarnings = [
+    # Starlette's TestClient nudges towards an optional httpx fork; not actionable here.
+    "ignore:Using `httpx` with `starlette.testclient`",
+]
+markers = [
+    "integration: needs a real Postgres/Redis (set TEST_DATABASE_URL / TEST_REDIS_URL)",
+]
+
+[tool.coverage.run]
+source = ["uptime_sentinel"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+exclude_lines = ["pragma: no cover", "if TYPE_CHECKING:", "raise NotImplementedError"]

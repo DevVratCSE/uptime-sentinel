@@ -1,0 +1,28 @@
+# /etc/systemd/system/sentinel-agent.service
+# One-shot collection; triggered by sentinel-agent.timer.
+[Unit]
+Description=uptime-sentinel metrics agent (one-shot)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# Put SENTINEL_URL and SENTINEL_AGENT_TOKEN in this file (chmod 600, owned by root).
+EnvironmentFile=/etc/sentinel-agent.env
+ExecStart=/usr/bin/python3 /opt/sentinel-agent/sentinel_agent.py
+DynamicUser=yes
+# Hardening: the agent only reads /proc and statvfs() and makes one HTTPS request.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+TimeoutStartSec=30
